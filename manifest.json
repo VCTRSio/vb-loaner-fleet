@@ -1,0 +1,122 @@
+{
+  "id": "vb-loaner-fleet",
+  "slug": "vb-loaner-fleet",
+  "name": "Loaner Fleet",
+  "version": "1.0.0",
+  "description": "Service loaner and courtesy vehicle fleet: checkouts, plates, compliance, and costs.",
+  "author": "Carmelo Santana",
+  "visibility": "first_party",
+  "status": "published",
+  "enabledByDefault": true,
+  "provider": "Vctrs\\Plugins\\VbLoanerFleet\\LoanerFleetServiceProvider",
+  "engines": { "vctrbase": "^1.0.0" },
+  "uiMode": "module",
+  "ui": {
+    "entry": "dist/entry.js",
+    "nav": [{ "key": "loaner", "label": "Loaner Fleet", "path": "/dashboard/plugins/vb-loaner-fleet/view" }],
+    "routes": [{ "route": "/dashboard/plugins/vb-loaner-fleet/view", "title": "Loaner Fleet" }]
+  },
+  "permissions": [
+    "loaner.fleet.view.rooftop",
+    "loaner.fleet.manage.rooftop",
+    "loaner.checkout.create.rooftop",
+    "loaner.reports.view.rooftop",
+    "loaner.settings.write.rooftop",
+    "loaner.admin.manage.rooftop"
+  ],
+  "settings": {
+    "permission": "loaner.settings.write.rooftop",
+    "admin": [
+      {
+        "key": "dailyMileageLimitDefault",
+        "label": "Default daily mileage limit",
+        "group": "Checkout",
+        "type": "number",
+        "default": 100,
+        "min": 1,
+        "max": 1000
+      },
+      {
+        "key": "fuelAlertThreshold",
+        "label": "Fuel alert threshold",
+        "group": "Alerts",
+        "type": "number",
+        "default": 2,
+        "min": 0,
+        "max": 8
+      },
+      {
+        "key": "registrationAlertDays",
+        "label": "Registration alert (days)",
+        "group": "Alerts",
+        "type": "number",
+        "default": 30,
+        "min": 1,
+        "max": 365
+      },
+      {
+        "key": "insuranceAlertDays",
+        "label": "Insurance alert (days)",
+        "group": "Alerts",
+        "type": "number",
+        "default": 30,
+        "min": 1,
+        "max": 365
+      },
+      {
+        "key": "mileageWearRatePerMile",
+        "label": "Mileage wear rate ($/mile)",
+        "group": "Costs",
+        "type": "number",
+        "default": 0.15,
+        "min": 0,
+        "max": 99
+      },
+      {
+        "key": "cleaningCostPerDetail",
+        "label": "Cleaning cost per detail ($)",
+        "group": "Costs",
+        "type": "number",
+        "default": 25,
+        "min": 0,
+        "max": 999999
+      }
+    ]
+  },
+  "nav": [
+    {
+      "key": "loaner",
+      "label": "Loaner Fleet",
+      "href": "/dashboard/plugins/vb-loaner-fleet/view",
+      "icon": "checkSquare"
+    }
+  ],
+  "widgets": [
+    {
+      "key": "loaner.activeCheckouts",
+      "title": "Active Checkouts",
+      "permission": "loaner.fleet.view.rooftop"
+    },
+    {
+      "key": "loaner.fleetStatus",
+      "title": "Fleet Status",
+      "permission": "loaner.fleet.view.rooftop"
+    },
+    {
+      "key": "loaner.checkoutsThisWeek",
+      "title": "Checkouts This Week",
+      "permission": "loaner.fleet.view.rooftop"
+    },
+    {
+      "key": "loaner.overdueReturns",
+      "title": "Overdue Returns",
+      "permission": "loaner.fleet.view.rooftop"
+    }
+  ],
+  "jobs": [
+    { "key": "vb-loaner-fleet/expiry-check", "schedule": "0 8 * * *", "description": "Daily loaner document-expiry sweep." },
+    { "key": "vb-loaner-fleet/overdue-check", "schedule": "0 * * * *", "description": "Hourly overdue-return sweep." },
+    { "key": "vb-loaner-fleet/monthly-cost-report", "schedule": "0 6 1 * *", "description": "Monthly per-tenant loaner cost report." }
+  ],
+  "distribution": "extracted"
+}
