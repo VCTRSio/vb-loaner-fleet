@@ -6,6 +6,25 @@ All notable changes to vb-loaner-fleet are documented here. The format follows
 
 ## [1.1.0] — Unreleased
 
+### Added
+
+- Checkout identity linking. A checkout now persists the canonical `customer_id`
+  (upserted + email/phone-deduped through the core `CustomerDirectory`) and the selected
+  `employee_id` / `service_advisor_id`, and records cross-plugin `entity_references`
+  edges: `checked_out_to` (→ the customer or the employee holder) and `advised_by`
+  (→ the service-advisor staff record). Edges are written only when the id resolves.
+- Staff picker on the checkout form. The employee and service-advisor fields now search
+  the assignable-staff directory and submit the chosen staff UUID alongside the display
+  name (a Service Advisor field is now also available on customer checkouts).
+
+### Changed
+
+- Document-expiry alerts are now graded tasks. The core `expiry:sweep` scheduler grades
+  each loaner compliance document at the 90/60/30/0-day thresholds and fires a
+  `TaskRequested`, replacing the old passive `loaner.document_expiring` feed event. The
+  sweep runs at 06:00 (core schedule) rather than the former job's 08:00, and a
+  past-expiry document no longer auto-flags its vehicle — the graded task surfaces it.
+
 ### Removed
 
 - Configurable document-expiry alert lead-time (`registrationAlertDays` /
