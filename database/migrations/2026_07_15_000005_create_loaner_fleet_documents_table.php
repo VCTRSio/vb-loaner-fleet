@@ -26,7 +26,6 @@ return new class extends Migration
                 $t->text('document_name')->nullable();
                 $t->uuid('vault_document_id')->nullable();
                 $t->timestampTz('expires_at')->nullable();
-                $t->timestampTz('expiry_alert_sent_at')->nullable();
                 $t->uuid('uploaded_by')->nullable();
                 $t->timestampsTz();
             });

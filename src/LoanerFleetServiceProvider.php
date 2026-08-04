@@ -6,12 +6,12 @@ use App\Audit\AuditableRegistry;
 use App\Plugins\Contracts\PluginModule;
 use App\Plugins\Contracts\ProvidesScheduledTasks;
 use App\Plugins\PluginManifest;
+use App\Support\Expiry\ExpiringDatasetRegistry;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
 use Vctrs\Plugins\VbLoanerFleet\Events\LoanerFuelLow;
 use Vctrs\Plugins\VbLoanerFleet\Events\LoanerMileageExceeded;
 use Vctrs\Plugins\VbLoanerFleet\Events\LoanerReturnedDirty;
-use Vctrs\Plugins\VbLoanerFleet\Jobs\ExpiryCheckJob;
 use Vctrs\Plugins\VbLoanerFleet\Jobs\MonthlyCostReportJob;
 use Vctrs\Plugins\VbLoanerFleet\Jobs\OverdueCheckJob;
 use Vctrs\Plugins\VbLoanerFleet\Listeners\FlagVehicleNeedsCleaning;
@@ -19,6 +19,7 @@ use Vctrs\Plugins\VbLoanerFleet\Listeners\SendFuelLowFeed;
 use Vctrs\Plugins\VbLoanerFleet\Listeners\SendMileageExceededFeed;
 use Vctrs\Plugins\VbLoanerFleet\Models\LoanerCheckout;
 use Vctrs\Plugins\VbLoanerFleet\Models\LoanerVehicle;
+use Vctrs\Plugins\VbLoanerFleet\Support\LoanerExpiryProvider;
 
 class LoanerFleetServiceProvider implements PluginModule, ProvidesScheduledTasks
 {
@@ -39,6 +40,8 @@ class LoanerFleetServiceProvider implements PluginModule, ProvidesScheduledTasks
         Event::listen(LoanerMileageExceeded::class, [SendMileageExceededFeed::class, 'handle']);
         Event::listen(LoanerReturnedDirty::class, [FlagVehicleNeedsCleaning::class, 'handle']);
         Event::listen(LoanerFuelLow::class, [SendFuelLowFeed::class, 'handle']);
+
+        app(ExpiringDatasetRegistry::class)->register(new LoanerExpiryProvider);
     }
 
     public function navItems(): array
@@ -154,7 +157,6 @@ class LoanerFleetServiceProvider implements PluginModule, ProvidesScheduledTasks
     public function scheduledTasks(): array
     {
         return [
-            ['key' => 'vb-loaner-fleet/expiry-check', 'cron' => '0 8 * * *', 'perTenant' => true, 'job' => ExpiryCheckJob::class],
             ['key' => 'vb-loaner-fleet/overdue-check', 'cron' => '0 * * * *', 'perTenant' => true, 'job' => OverdueCheckJob::class],
             ['key' => 'vb-loaner-fleet/monthly-cost-report', 'cron' => '0 6 1 * *', 'perTenant' => true, 'job' => MonthlyCostReportJob::class],
         ];

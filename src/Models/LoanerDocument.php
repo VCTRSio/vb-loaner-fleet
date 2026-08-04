@@ -14,7 +14,6 @@ use Illuminate\Support\Carbon;
  * @property string|null $document_name
  * @property string|null $vault_document_id
  * @property Carbon|null $expires_at
- * @property Carbon|null $expiry_alert_sent_at
  * @property string|null $uploaded_by
  * @property Carbon $created_at
  * @property Carbon $updated_at
@@ -25,6 +24,5 @@ class LoanerDocument extends PluginModel
 
     protected $casts = [
         'expires_at' => 'datetime',
-        'expiry_alert_sent_at' => 'datetime',
     ];
 }
