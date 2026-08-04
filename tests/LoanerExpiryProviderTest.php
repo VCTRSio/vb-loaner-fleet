@@ -23,13 +23,13 @@ beforeEach(function () {
     lfFeatureUser();
 });
 
-function lfeVehicle(array $attrs = []): LoanerVehicle
+function lfeVehicle(): LoanerVehicle
 {
-    return LoanerVehicle::withoutTenantScope()->create(array_merge([
+    return LoanerVehicle::withoutTenantScope()->create([
         'tenant_type' => 'rooftop', 'tenant_id' => PLUGIN_TEST_TENANT,
         'make' => 'Honda', 'model' => 'Civic', 'year' => '2023',
         'current_odometer' => 5000, 'fuel_level' => 8, 'status' => 'available',
-    ], $attrs));
+    ]);
 }
 
 function lfeDueDoc(): LoanerDocument

@@ -4,6 +4,15 @@ All notable changes to vb-loaner-fleet are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] — Unreleased
+
+### Removed
+
+- Configurable document-expiry alert lead-time (`registrationAlertDays` /
+  `insuranceAlertDays` settings, and the `vb-loaner-fleet/expiry-check` cron job).
+  Loaner document-expiry alerts now run on the core `expiry:sweep` scheduler with its
+  fixed 90/60/30/0-day grading — alert timing is no longer tenant-configurable.
+
 ## [1.0.0] — 2026-07-15
 
 First standalone release — extracted from the in-monorepo `plugins/loaner-fleet` into

@@ -46,24 +46,6 @@
         "max": 8
       },
       {
-        "key": "registrationAlertDays",
-        "label": "Registration alert (days)",
-        "group": "Alerts",
-        "type": "number",
-        "default": 30,
-        "min": 1,
-        "max": 365
-      },
-      {
-        "key": "insuranceAlertDays",
-        "label": "Insurance alert (days)",
-        "group": "Alerts",
-        "type": "number",
-        "default": 30,
-        "min": 1,
-        "max": 365
-      },
-      {
         "key": "mileageWearRatePerMile",
         "label": "Mileage wear rate ($/mile)",
         "group": "Costs",
@@ -114,7 +96,6 @@
     }
   ],
   "jobs": [
-    { "key": "vb-loaner-fleet/expiry-check", "schedule": "0 8 * * *", "description": "Daily loaner document-expiry sweep." },
     { "key": "vb-loaner-fleet/overdue-check", "schedule": "0 * * * *", "description": "Hourly overdue-return sweep." },
     { "key": "vb-loaner-fleet/monthly-cost-report", "schedule": "0 6 1 * *", "description": "Monthly per-tenant loaner cost report." }
   ],

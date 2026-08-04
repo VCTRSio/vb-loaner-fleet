@@ -66,11 +66,11 @@ by the staff picker), and record cross-plugin `entity_references` edges. Full-st
 - Update `LoanerDocument` model (remove the `expiry_alert_sent_at` property/cast) and any test
   asserting the old job / column.
 
-**Inherent consequences (documented, not defects):** per-tenant `registrationAlertDays`/
-`insuranceAlertDays` settings no longer drive alert timing (the scheduler's fixed 90/60/30/0
-thresholds do — they become vestigial, left in the manifest, harmless); alert time shifts from
-08:00 (old job) to the core sweep's 06:00; alerts are now graded tasks rather than one feed line;
-no vehicle is auto-flagged.
+**Inherent consequences (documented, not defects):** the per-tenant
+`registrationAlertDays`/`insuranceAlertDays` settings are REMOVED (deleted from the manifest in
+the T1 review fix) — alert timing is now the core scheduler's fixed 90/60/30/0 grading and is no
+longer tenant-configurable; alert time shifts from 08:00 (old job) to the core sweep's 06:00;
+alerts are now graded tasks rather than one feed line; no vehicle is auto-flagged.
 
 ## Component B — Checkout identity linking
 
