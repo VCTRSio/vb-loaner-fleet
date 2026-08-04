@@ -6,6 +6,8 @@ use App\Events\FeedEventRequested;
 use App\Http\Controllers\Controller;
 use App\Plugins\PluginSettings;
 use App\Support\ApiResponse;
+use App\Support\CustomerDirectory;
+use App\Support\EntityReferenceService;
 use App\Support\TenantContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +17,7 @@ use Vctrs\Plugins\VbLoanerFleet\Http\Requests\StoreCheckoutRequest;
 use Vctrs\Plugins\VbLoanerFleet\Models\LoanerCheckout;
 use Vctrs\Plugins\VbLoanerFleet\Models\LoanerLicensePlate;
 use Vctrs\Plugins\VbLoanerFleet\Models\LoanerVehicle;
+use Vctrs\Plugins\VbLoanerFleet\Support\LoanerRelation;
 
 class CheckoutController extends Controller
 {
@@ -88,6 +91,47 @@ class CheckoutController extends Controller
                 'license_plate_state' => $plate?->state,
                 'license_plate_tag_number' => $plate?->tag_number,
             ]);
+
+            $ctx = app(TenantContext::class);
+            $tt = $ctx->activeTenantType();
+            $tid = $ctx->activeTenantId();
+            $uid = $ctx->userId();
+            $createdBy = $uid !== '' ? $uid : null;
+
+            // Canonical customer (upsert dedupes email→phone) for a customer checkout.
+            $customerId = null;
+            if ($checkout->checkout_type === 'customer' && $checkout->customer_name) {
+                $customerId = app(CustomerDirectory::class)->upsert($tt, $tid, [
+                    'display_name' => (string) $checkout->customer_name,
+                    'email' => $checkout->customer_email,
+                    'phone' => $checkout->customer_phone,
+                ], $createdBy);
+            }
+
+            $employeeId = $request->validated('employee_id');
+            $serviceAdvisorId = $request->validated('service_advisor_id');
+
+            // Additive: persist the canonical ids alongside the kept name cache.
+            $checkout->update([
+                'customer_id' => $customerId,
+                'employee_id' => $employeeId,
+                'service_advisor_id' => $serviceAdvisorId,
+            ]);
+
+            $refs = app(EntityReferenceService::class);
+            // Holder edge: customer (customer checkout) OR the employee who took it.
+            if ($customerId !== null) {
+                $refs->link($tt, $tid, LoanerRelation::CHECKOUT_SOURCE_TYPE, (string) $checkout->id,
+                    LoanerRelation::CUSTOMER_TARGET_TYPE, $customerId, LoanerRelation::CHECKED_OUT_TO, $createdBy);
+            } elseif ($employeeId !== null && $checkout->checkout_type === 'employee') {
+                $refs->link($tt, $tid, LoanerRelation::CHECKOUT_SOURCE_TYPE, (string) $checkout->id,
+                    LoanerRelation::STAFF_TARGET_TYPE, $employeeId, LoanerRelation::CHECKED_OUT_TO, $createdBy);
+            }
+            // Advisor edge (any checkout type).
+            if ($serviceAdvisorId !== null) {
+                $refs->link($tt, $tid, LoanerRelation::CHECKOUT_SOURCE_TYPE, (string) $checkout->id,
+                    LoanerRelation::STAFF_TARGET_TYPE, $serviceAdvisorId, LoanerRelation::ADVISED_BY, $createdBy);
+            }
 
             $vehicle->update([
                 'status' => 'checked_out',
