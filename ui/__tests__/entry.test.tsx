@@ -19,6 +19,11 @@ const get = vi.fn(async (path: string) => {
     });
   if (path === '/checkout-options')
     return envelope({ vehicles: [{ id: 'v1', license_plate: 'ABC123', make: 'Honda', model: 'Civic', year: '2023', current_odometer: 5000, fuel_level: 8 }], plates: [], defaultMileageLimit: 100 });
+  if (path.startsWith('/assignable-staff'))
+    return envelope({ employees: [
+      { id: 'e-100', display_name: 'Alice Advisor', title: 'Service Advisor' },
+      { id: 'e-200', display_name: 'Bob Tech', title: 'Technician' },
+    ] });
   if (path === '/plates')
     return envelope({ plates: [{ id: 'p1', state: 'CA', tag_number: 'LOAN1', display_label: 'CA LOAN1', plate_type: 'dealer', status: 'available', assigned_staff_name: null, registration_expires_at: null }], stats: { total: 1, available: 1, assigned: 0, reserved: 0, retired: 0 } });
   if (path.startsWith('/history/'))
@@ -26,8 +31,11 @@ const get = vi.fn(async (path: string) => {
   return envelope({});
 });
 
+// POST is inspected by the checkout tests — resolve the enveloped success shape.
+const post = vi.fn(async () => envelope({ id: 'c1', status: 'checked_out' }));
+
 vi.mock('axios', () => {
-  const client = { get, post: vi.fn(), put: vi.fn(), delete: vi.fn() };
+  const client = { get, post, put: vi.fn(), delete: vi.fn() };
   return { default: { create: () => client } };
 });
 
@@ -60,7 +68,31 @@ async function waitFor<T>(check: () => T | null | undefined, tries = 50): Promis
 
 beforeEach(() => {
   get.mockClear();
+  post.mockClear();
 });
+
+// ── DOM interaction helpers (React-controlled inputs need the native setter) ─────
+const click = (elm: Element) => elm.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+
+function typeInto(input: HTMLInputElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!;
+  setter.call(input, value);
+  input.dispatchEvent(new window.Event('input', { bubbles: true }));
+}
+
+function selectValue(sel: HTMLSelectElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')!.set!;
+  setter.call(sel, value);
+  sel.dispatchEvent(new window.Event('change', { bubbles: true }));
+}
+
+async function gotoCheckout(el: HTMLElement) {
+  const coBtn = await waitFor(() => Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Checkout'));
+  click(coBtn as HTMLButtonElement);
+  await waitFor(() => el.querySelector('[data-testid="loaner-checkout"]'));
+  const sel = (await waitFor(() => el.querySelector('[data-testid="loaner-vehicle-select"]'))) as HTMLSelectElement;
+  selectValue(sel, 'v1');
+}
 
 describe('loaner-fleet esm entry', () => {
   it('exports a mount function that renders and returns cleanup', async () => {
@@ -104,5 +136,82 @@ describe('loaner-fleet esm entry', () => {
     cleanup?.();
     await flush();
     expect(el.textContent).toBe('');
+  });
+
+  it('employee checkout via the staff picker submits employee_id in the /checkout POST', async () => {
+    const el = document.createElement('div');
+    const cleanup = plugin.mount(el, host as any, { slug: 'vb-loaner-fleet', route: '' });
+
+    await gotoCheckout(el);
+
+    // Switch to the Employee tab, then pick a staff member from the search-select.
+    const empTab = Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Employee');
+    click(empTab as HTMLButtonElement);
+
+    const picker = (await waitFor(() => el.querySelector('[data-testid="loaner-employee-picker-input"]'))) as HTMLInputElement;
+    typeInto(picker, 'Alice');
+    const opt = await waitFor(() => el.querySelector('[data-testid="loaner-employee-picker-option"]'));
+    click(opt!);
+    // Let the selection propagate into the Checkout form before submitting.
+    await waitFor(() => (picker.value === 'Alice Advisor' ? true : null));
+
+    const submit = Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Complete Checkout');
+    click(submit as HTMLButtonElement);
+
+    await waitFor(() => (post.mock.calls.length ? true : null));
+    const [path, body] = post.mock.calls[0] as [string, any];
+    expect(path).toBe('/checkout');
+    expect(body.employee_id).toBe('e-100');
+    expect(body.employee_name).toBe('Alice Advisor');
+    cleanup?.();
+  });
+
+  it('customer checkout with the service-advisor picker submits service_advisor_id', async () => {
+    const el = document.createElement('div');
+    const cleanup = plugin.mount(el, host as any, { slug: 'vb-loaner-fleet', route: '' });
+
+    await gotoCheckout(el);
+
+    const name = (await waitFor(() => el.querySelector('[data-testid="loaner-customer-name"]'))) as HTMLInputElement;
+    typeInto(name, 'Jane Customer');
+
+    const advisor = (await waitFor(() => el.querySelector('[data-testid="loaner-advisor-picker-input"]'))) as HTMLInputElement;
+    typeInto(advisor, 'Alice');
+    const opt = await waitFor(() => el.querySelector('[data-testid="loaner-advisor-picker-option"]'));
+    click(opt!);
+    // Let the selection propagate into the Checkout form before submitting.
+    await waitFor(() => (advisor.value === 'Alice Advisor' ? true : null));
+
+    const submit = Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Complete Checkout');
+    click(submit as HTMLButtonElement);
+
+    await waitFor(() => (post.mock.calls.length ? true : null));
+    const [, body] = post.mock.calls[0] as [string, any];
+    expect(body.service_advisor_id).toBe('e-100');
+    expect(body.service_advisor_name).toBe('Alice Advisor');
+    expect(body.customer_name).toBe('Jane Customer');
+    cleanup?.();
+  });
+
+  it('customer checkout still submits customer_name and omits unset staff ids (regression)', async () => {
+    const el = document.createElement('div');
+    const cleanup = plugin.mount(el, host as any, { slug: 'vb-loaner-fleet', route: '' });
+
+    await gotoCheckout(el);
+
+    const name = (await waitFor(() => el.querySelector('[data-testid="loaner-customer-name"]'))) as HTMLInputElement;
+    typeInto(name, 'Solo Customer');
+
+    const submit = Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Complete Checkout');
+    click(submit as HTMLButtonElement);
+
+    await waitFor(() => (post.mock.calls.length ? true : null));
+    const [path, body] = post.mock.calls[0] as [string, any];
+    expect(path).toBe('/checkout');
+    expect(body.customer_name).toBe('Solo Customer');
+    // Never send empty-string uuids — the server validates nullable|uuid.
+    expect('employee_id' in body).toBe(false);
+    expect('service_advisor_id' in body).toBe(false);
+    cleanup?.();
   });
 });

@@ -190,6 +190,74 @@ const plugin: PluginModule = {
       });
     }
 
+    // ── Staff search-select (GET /assignable-staff) ──────────────────────────────
+    // Additive canonical-id picker: still a free-text field (name always submitted),
+    // but selecting a match from the live staff list also captures the employee UUID.
+    // `name` is the display value (form._name); `onSelect(id, name)` writes BOTH the
+    // submitted `_id` and the display `_name`. Typing clears the id (free-text keeps
+    // working); picking a row sets it. PII-free — StaffDirectory returns SAFE_FIELDS.
+    function StaffPicker({ name, onSelect, testid }: { name: string; onSelect: (id: string, name: string) => void; testid: string }) {
+      const [query, setQuery] = R.useState('');
+      const [results, setResults] = R.useState<any[]>([]);
+      const [open, setOpen] = R.useState(false);
+
+      R.useEffect(() => {
+        if (!open) return;
+        let alive = true;
+        const q = query.trim();
+        const path = '/assignable-staff' + (q ? '?search=' + encodeURIComponent(q) : '');
+        apiGet<{ employees: any[] }>(path, api)
+          .then((d) => alive && setResults(Array.isArray(d?.employees) ? d.employees : []))
+          .catch(() => alive && setResults([]));
+        return () => {
+          alive = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+      }, [query, open]);
+
+      return R.createElement(
+        'div',
+        { style: { position: 'relative' } },
+        R.createElement(TextInput, {
+          value: name ?? '',
+          onChange: (v: string) => {
+            onSelect('', v);
+            setQuery(v);
+            setOpen(true);
+          },
+          onFocus: () => setOpen(true),
+          placeholder: 'Search staff by name…',
+          'data-testid': testid + '-input',
+        }),
+        open &&
+          results.length > 0 &&
+          R.createElement(
+            'div',
+            {
+              'data-testid': testid + '-options',
+              style: { position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, background: 'var(--background,#fff)', border: '1px solid rgba(128,128,128,0.4)', borderRadius: 6, marginTop: 4, maxHeight: 220, overflowY: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,0.12)' },
+            },
+            results.map((emp: any) =>
+              R.createElement(
+                'button',
+                {
+                  key: emp.id,
+                  type: 'button',
+                  'data-testid': testid + '-option',
+                  onClick: () => {
+                    onSelect(emp.id, emp.display_name ?? '');
+                    setQuery('');
+                    setOpen(false);
+                  },
+                  style: { display: 'block', width: '100%', textAlign: 'left', padding: '8px 10px', border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 14 },
+                },
+                emp.display_name ?? emp.id,
+              ),
+            ),
+          ),
+      );
+    }
+
     // ── Fleet (GET /fleet) — was Loaner/Index ────────────────────────────────────
     const TABS: [string, string][] = [
       ['all', 'All'], ['available', 'Available'], ['checked_out', 'Checked Out'], ['maintenance', 'Maintenance'], ['flagged', 'Flagged'],
@@ -284,7 +352,8 @@ const plugin: PluginModule = {
       const [form, setForm] = R.useState<any>({
         vehicle_id: '', license_plate_id: '', checkout_type: 'customer',
         customer_name: '', customer_phone: '', customer_email: '', employee_name: '',
-        service_advisor_name: '', ro_number: '', odometer_out: 0, fuel_level_out: 8,
+        employee_id: '', service_advisor_name: '', service_advisor_id: '',
+        ro_number: '', odometer_out: 0, fuel_level_out: 8,
         expected_return_at: '', daily_mileage_limit: 100, notes: '',
       });
       const [submitting, setSubmitting] = R.useState(false);
@@ -306,6 +375,10 @@ const plugin: PluginModule = {
         setSubmitting(true);
         setFormError(null);
         const payload: any = { ...form, license_plate_id: form.license_plate_id || null };
+        // Canonical staff UUIDs are additive: send them only when a match was picked.
+        // The server validates them nullable|uuid, so an empty string must be omitted.
+        if (!payload.employee_id) delete payload.employee_id;
+        if (!payload.service_advisor_id) delete payload.service_advisor_id;
         api
           .post('/checkout', payload)
           .then(() => nav({ name: 'fleet' }))
@@ -364,12 +437,22 @@ const plugin: PluginModule = {
                       R.createElement(TextInput, { value: form.customer_phone, onChange: (v: string) => set('customer_phone', v) }),
                       R.createElement('label', { style: { fontSize: 13, fontWeight: 500 } }, 'RO Number'),
                       R.createElement(TextInput, { value: form.ro_number, onChange: (v: string) => set('ro_number', v) }),
+                      R.createElement('label', { style: { fontSize: 13, fontWeight: 500 } }, 'Service Advisor'),
+                      R.createElement(StaffPicker, {
+                        name: form.service_advisor_name,
+                        onSelect: (id: string, nm: string) => setForm((f: any) => ({ ...f, service_advisor_id: id, service_advisor_name: nm })),
+                        testid: 'loaner-advisor-picker',
+                      }),
                     )
                   : R.createElement(
                       R.Fragment,
                       null,
                       R.createElement('label', { style: { fontSize: 13, fontWeight: 500 } }, 'Employee Name *'),
-                      R.createElement(TextInput, { value: form.employee_name, onChange: (v: string) => set('employee_name', v) }),
+                      R.createElement(StaffPicker, {
+                        name: form.employee_name,
+                        onSelect: (id: string, nm: string) => setForm((f: any) => ({ ...f, employee_id: id, employee_name: nm })),
+                        testid: 'loaner-employee-picker',
+                      }),
                     ),
                 R.createElement(
                   'div',
