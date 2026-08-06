@@ -4,6 +4,19 @@ All notable changes to vb-loaner-fleet are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-08-05
+
+### Fixed
+
+- Checkout form no longer submits a stale staff id from the hidden branch. Switching the
+  checkout type (Customer ↔ Employee) now clears the now-irrelevant branch's id/name
+  fields, so an `employee_id` picked under Employee can never ride along on a Customer
+  checkout (and vice-versa for `service_advisor_id`) — submit only stripped *empty* ids.
+- `LoanerExpiryProvider::dueRows` no longer loads every due document at once. The 90-day
+  due-window query now streams through a lazy 200-row cursor, bounding memory during the
+  `expiry:sweep` while still processing every due row (restores the purged
+  `ExpiryCheckJob`'s cap without silently dropping rows past it).
+
 ## [1.1.0] — Unreleased
 
 ### Added

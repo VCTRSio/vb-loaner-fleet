@@ -16,6 +16,16 @@ use Vctrs\Plugins\VbLoanerFleet\Models\LoanerDocument;
  */
 final class LoanerExpiryProvider implements ExpiringDatasetProvider
 {
+    /**
+     * Cursor chunk size for the due-row sweep. The scheduler consumes dueRows() in a
+     * single foreach (see ExpiryAlertScheduler::sweepTenant), so we hand it a lazy,
+     * chunk-paged stream instead of an all-at-once ->get(): memory is bounded to this
+     * many hydrated LoanerDocument models at a time while EVERY due row is still
+     * processed. This restores the bound the purged ExpiryCheckJob had (limit(200))
+     * without its silent drop of rows past the cap.
+     */
+    private const CHUNK_SIZE = 200;
+
     public function datasetKey(): string
     {
         return 'loaner_fleet.document_expiry';
@@ -26,13 +36,12 @@ final class LoanerExpiryProvider implements ExpiringDatasetProvider
         return LoanerDocument::query()
             ->whereNotNull('expires_at')
             ->where('expires_at', '<=', now()->addDays(90))
-            ->get()
+            ->lazy(self::CHUNK_SIZE)
             ->map(fn (LoanerDocument $d): array => [
                 'entity_type' => 'loaner_fleet.document',
                 'entity_id' => (string) $d->id,
                 'due_date' => $d->expires_at,
-            ])
-            ->all();
+            ]);
     }
 
     public function buildTaskPayload(array $row, int $threshold): array

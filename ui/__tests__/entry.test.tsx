@@ -214,4 +214,37 @@ describe('loaner-fleet esm entry', () => {
     expect('service_advisor_id' in body).toBe(false);
     cleanup?.();
   });
+
+  it('switching checkout_type clears the hidden branch id so no stale id is POSTed', async () => {
+    const el = document.createElement('div');
+    const cleanup = plugin.mount(el, host as any, { slug: 'vb-loaner-fleet', route: '' });
+
+    await gotoCheckout(el);
+
+    // Pick an employee (captures employee_id = e-100), then switch to the Customer tab.
+    const empTab = Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Employee');
+    click(empTab as HTMLButtonElement);
+    const picker = (await waitFor(() => el.querySelector('[data-testid="loaner-employee-picker-input"]'))) as HTMLInputElement;
+    typeInto(picker, 'Alice');
+    const opt = await waitFor(() => el.querySelector('[data-testid="loaner-employee-picker-option"]'));
+    click(opt!);
+    await waitFor(() => (picker.value === 'Alice Advisor' ? true : null));
+
+    const custTab = Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Customer');
+    click(custTab as HTMLButtonElement);
+
+    const name = (await waitFor(() => el.querySelector('[data-testid="loaner-customer-name"]'))) as HTMLInputElement;
+    typeInto(name, 'Jane Customer');
+
+    const submit = Array.from(el.querySelectorAll('button')).find((b) => b.textContent === 'Complete Checkout');
+    click(submit as HTMLButtonElement);
+
+    await waitFor(() => (post.mock.calls.length ? true : null));
+    const [, body] = post.mock.calls[0] as [string, any];
+    expect(body.customer_name).toBe('Jane Customer');
+    // The employee_id captured before the toggle must not ride along on the customer row.
+    expect('employee_id' in body).toBe(false);
+    expect(body.employee_name).toBe('');
+    cleanup?.();
+  });
 });

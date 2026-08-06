@@ -370,6 +370,16 @@ const plugin: PluginModule = {
         setForm((f: any) => ({ ...f, vehicle_id: id, odometer_out: v?.current_odometer ?? 0, fuel_level_out: v?.fuel_level ?? 8 }));
       };
 
+      // Switching checkout_type clears the now-hidden branch's id/name fields so a
+      // stale UUID captured under one type can never be POSTed on the other type's row
+      // (submit only strips *empty* ids, so a lingering non-empty id would otherwise leak).
+      const setCheckoutType = (t: string) =>
+        setForm((f: any) =>
+          t === 'customer'
+            ? { ...f, checkout_type: t, employee_id: '', employee_name: '' }
+            : { ...f, checkout_type: t, service_advisor_id: '', service_advisor_name: '', customer_name: '', customer_phone: '', customer_email: '', ro_number: '' },
+        );
+
       function submit() {
         if (!form.vehicle_id || submitting) return;
         setSubmitting(true);
@@ -424,8 +434,8 @@ const plugin: PluginModule = {
                 R.createElement(
                   'div',
                   { style: { display: 'flex', gap: 8 } },
-                  R.createElement(Button, { variant: form.checkout_type === 'customer' ? 'default' : 'outline', size: 'sm', onClick: () => set('checkout_type', 'customer') }, 'Customer'),
-                  R.createElement(Button, { variant: form.checkout_type === 'employee' ? 'default' : 'outline', size: 'sm', onClick: () => set('checkout_type', 'employee') }, 'Employee'),
+                  R.createElement(Button, { variant: form.checkout_type === 'customer' ? 'default' : 'outline', size: 'sm', onClick: () => setCheckoutType('customer') }, 'Customer'),
+                  R.createElement(Button, { variant: form.checkout_type === 'employee' ? 'default' : 'outline', size: 'sm', onClick: () => setCheckoutType('employee') }, 'Employee'),
                 ),
                 form.checkout_type === 'customer'
                   ? R.createElement(
