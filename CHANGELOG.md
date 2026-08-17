@@ -4,6 +4,36 @@ All notable changes to vb-loaner-fleet are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2026-08-17
+
+Source-hygiene release. No behaviour change, no schema change, no stored-data change.
+
+### Changed
+
+- **Relation vocabulary now aliases core.** `LoanerRelation::CHECKED_OUT_TO` and
+  `::ADVISED_BY` reference `App\Support\EntityRelation`'s constants instead of
+  redeclaring their string literals. Track-B S1 promoted this vocabulary into core with
+  byte-identical values, so this is a no-op on disk — every existing
+  `entity_references.relation` row is unaffected and no migration is required. The
+  `*_SOURCE_TYPE` / `*_TARGET_TYPE` constants stay plugin-local: they are entity-type
+  identifiers, not relations, and core has no registry for them.
+  `EntityReferenceService::link()` still does not validate against the registry, so this
+  remains a canonical vocabulary rather than a gate.
+
+### Fixed
+
+- **Test mocks track the current core `StaffDirectory` seam.** Track-B S4 added a fourth
+  `bool $includePii = false` parameter to `StaffDirectory::lookup()`. This plugin carried
+  no `StaffDirectory` subclass mock (its cross-plugin tests use `class_exists`
+  degradation guards instead), so no mock needed repair — the suite is verified green
+  against current core. Recorded here because the sibling plugins in this sweep did
+  require the fix.
+
+### Added
+
+- `LoanerRelationVocabTest` pins the literal on-disk relation strings, so a future change
+  to a core constant's value cannot silently rewrite the edges this plugin writes.
+
 ## [1.1.1] - 2026-08-05
 
 ### Fixed
