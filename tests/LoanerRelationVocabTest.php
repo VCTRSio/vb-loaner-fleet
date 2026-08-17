@@ -16,6 +16,7 @@ declare(strict_types=1);
  */
 
 use App\Support\EntityRelation;
+use App\Support\EntityType;
 use Vctrs\Plugins\VbLoanerFleet\Support\LoanerRelation;
 
 require_once __DIR__.'/lf_bootstrap.php';
@@ -39,8 +40,21 @@ it('uses relations core recognises as valid', function () {
         ->and(EntityRelation::isValid(LoanerRelation::ADVISED_BY))->toBeTrue();
 });
 
-it('keeps the entity-type constants plugin-local (core has no registry for them)', function () {
+it('pins the on-disk entity-type strings the plugin writes', function () {
     expect(LoanerRelation::CHECKOUT_SOURCE_TYPE)->toBe('vb-loaner-fleet.checkout')
         ->and(LoanerRelation::CUSTOMER_TARGET_TYPE)->toBe('customer')
         ->and(LoanerRelation::STAFF_TARGET_TYPE)->toBe('staff.employee');
+});
+
+it('aliases the core EntityType registry for its target types', function () {
+    expect(LoanerRelation::CUSTOMER_TARGET_TYPE)->toBe(EntityType::CUSTOMER)
+        ->and(LoanerRelation::STAFF_TARGET_TYPE)->toBe(EntityType::STAFF_EMPLOYEE)
+        ->and(EntityType::isValid(LoanerRelation::CUSTOMER_TARGET_TYPE))->toBeTrue()
+        ->and(EntityType::isValid(LoanerRelation::STAFF_TARGET_TYPE))->toBeTrue();
+});
+
+it('keeps the plugin-owned source type out of the core registry', function () {
+    // Source types are namespaced to this plugin; EntityType catalogs only the
+    // shared cross-plugin nouns, so this one is correctly absent.
+    expect(EntityType::isValid(LoanerRelation::CHECKOUT_SOURCE_TYPE))->toBeFalse();
 });
