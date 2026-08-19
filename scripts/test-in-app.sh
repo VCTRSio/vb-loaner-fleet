@@ -28,6 +28,7 @@ set -euo pipefail
 
 PLUGIN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MAIN="${MAIN:-$(cd "$PLUGIN/../../vctrbase-php" && pwd)}"
+CORE_PIN="${CORE_PIN:-a93cac8}"
 WT="${WT:-$PLUGIN/../../vctrbase-php-loaner-test}"
 KEYDIR="${KEYDIR:-$(cd "$PLUGIN/../../.plugin-signing-keys" && pwd)}"
 DB="${DB:-vctrs_test_loaner}"
@@ -43,7 +44,7 @@ PUB="$(cat "$KEYDIR/vctrs.pubkey.b64")"
 # Create the throwaway worktree if missing (checked out from MAIN's HEAD).
 if [ ! -d "$WT" ]; then
   echo ">> creating throwaway worktree $WT"
-  git -C "$MAIN" worktree add --detach "$WT" HEAD >/dev/null 2>&1 || cp -R "$MAIN" "$WT"
+  git -C "$MAIN" worktree add --detach "$WT" "$CORE_PIN" >/dev/null 2>&1 || cp -R "$MAIN" "$WT"
 fi
 WT="$(cd "$WT" && pwd)"
 
@@ -72,7 +73,7 @@ docker compose exec -T postgres sh -c \
    echo '   '$DB' ready'"
 
 echo ">> running pest ($TARGET) in worktree ($WT)…"
-docker compose run --rm -T \
+docker compose run --rm -T --no-deps \
   -v "$WT:/var/www/html" \
   -v "$MAIN/vendor:/var/www/html/vendor" \
   -v "$PLUGIN:/lf-src:ro" \
